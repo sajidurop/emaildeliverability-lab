@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EmailDeliverability Lab — Fix SPF, DKIM and DMARC before inboxing breaks.</title>
+<meta name="description" content="Check a domain's SPF, DKIM, DMARC and MX records via public DNS-over-HTTPS, explain each finding, track history, and alert on changes.">
+<meta name="keywords" content="email deliverability, SPF DKIM DMARC checker, DNS audit">
+<meta name="author" content="Sajidur">
+<meta property="og:title" content="EmailDeliverability Lab — Fix SPF, DKIM and DMARC before inboxing breaks.">
+<meta property="og:description" content="Check a domain's SPF, DKIM, DMARC and MX records via public DNS-over-HTTPS, explain each finding, track history, and alert on changes.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://alltoolfree.site">
+<meta name="twitter:card" content="summary">
+<meta name="robots" content="index, follow">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"EmailDeliverability Lab","applicationCategory":"DeveloperApplication","operatingSystem":"Web","author":{"@type":"Person","name":"Sajidur","url":"https://alltoolfree.site"},"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"license":"https://opensource.org/licenses/MIT"}</script>
+<style>
+:root{--primary:#92400e;--accent:#ffedd5;--bg:#f8fafc;--ink:#0f172a;--muted:#64748b;--line:#e2e8f0;--card:#fff}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);line-height:1.55}
+header{background:var(--card);border-bottom:1px solid var(--line);padding:14px 20px;display:flex;gap:14px;align-items:center;flex-wrap:wrap;position:sticky;top:0;z-index:5}
+.logo{width:38px;height:38px;border-radius:10px;background:var(--primary);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px}
+header h1{font-size:19px;margin:0}header .tag{color:var(--muted);font-size:13px}
+header nav{margin-left:auto;display:flex;gap:12px;align-items:center;font-size:14px}
+header nav a{color:var(--ink);text-decoration:none}header nav a:hover{color:var(--primary)}
+main{max-width:1020px;margin:0 auto;padding:22px 16px 40px}
+.hero{background:var(--accent);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-bottom:18px}
+.hero h2{margin:0 0 6px;font-size:22px}.hero p{margin:0;color:#334155}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px}
+@media(max-width:700px){.grid2,.grid3{grid-template-columns:1fr}}
+button{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.primary{background:var(--primary);color:#fff;border-color:var(--primary)}
+button:hover{filter:brightness(.96)}
+input,select,textarea{border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:14px;font-family:inherit;background:#fff}
+textarea{width:100%}input[type=file]{border:none;padding:4px 0}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+tr.bad td{background:#fef2f2}.muted{color:var(--muted);font-size:13px}.ok{color:#15803d;font-weight:600}.warn{color:#b45309;font-weight:600}
+.issue{border-left:4px solid #f59e0b;background:#fffbeb;padding:10px 12px;border-radius:8px;margin-bottom:8px}
+.issue.error{border-color:#dc2626;background:#fef2f2}.issue.info{border-color:#64748b;background:#f8fafc}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:12px 0}
+.stats>div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;text-align:center}
+.stats b{display:block;font-size:22px}.stats span{font-size:12px;color:var(--muted)}
+.shot{max-width:100%;border:1px solid var(--line);border-radius:8px}
+canvas.shot{width:100%;height:auto}
+pre{background:#0f172a;color:#e2e8f0;padding:12px;border-radius:8px;overflow:auto;font-size:12.5px;white-space:pre-wrap}
+code{background:#f1f5f9;padding:1px 5px;border-radius:5px;font-size:13px}
+.imgWrap{position:relative;display:inline-block;max-width:100%}.imgWrap img{max-width:100%;border-radius:8px;display:block}
+.pin{position:absolute;width:22px;height:22px;border-radius:50%;background:var(--primary);color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;transform:translate(-50%,-50%);cursor:pointer}
+.traceRow{display:flex;gap:8px;align-items:center;margin:4px 0;font-size:13px}.tName{min-width:150px}.tBar{height:10px;border-radius:5px;display:inline-block}
+footer{border-top:1px solid var(--line);background:var(--card);padding:20px;text-align:center;font-size:14px;color:var(--muted)}
+footer a{color:var(--primary);text-decoration:none;margin:0 6px}footer a:hover{text-decoration:underline}
+body.client-view .admin-only{display:none}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#0f172a;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;display:none;z-index:50}
+dialog{border:1px solid var(--line);border-radius:12px;padding:20px;max-width:420px}
+</style>
+</head>
+<body class="analytics">
+<header>
+<div class="logo">EL</div>
+<div><h1>EmailDeliverability Lab</h1><div class="tag">Fix SPF, DKIM and DMARC before inboxing breaks. · v1.0.0</div></div>
+<nav><a href="#app">App</a><a href="#how">How it works</a><button id="aboutBtn">About</button></nav>
+</header>
+<main id="app">
+<div class="hero"><h2>Fix SPF, DKIM and DMARC before inboxing breaks.</h2><p>Check a domain's SPF, DKIM, DMARC and MX records via public DNS-over-HTTPS, explain each finding, track history, and alert on changes.</p></div>
+<div class="panel"><label>Domain <input id="domain" placeholder="example.com" style="width:40%"></label> <label>DKIM selector <input id="selector" value="default" style="width:150px"></label> <button id="checkBtn" class="primary">Check domain</button> <button id="exportBtn">Export history</button><p id="status" class="muted"></p></div>
+<div id="results"></div>
+<div class="panel" id="how"><h3>How it works</h3><p>Enter a domain and a DKIM selector (default is fine). It queries Google's public DNS-over-HTTPS for SPF, DMARC, DKIM and MX, explains each finding, and scores the domain. History is kept locally.</p><p class="muted">Data is stored only in your browser (localStorage) unless a feature explicitly fetches a URL or API you enter. Run <code>npm start</code> for the real server — live checks run server-side and history is saved on disk. Opening <code>index.html</code> directly still works in browser-only mode.</p></div>
+</main>
+<footer>
+<p><strong>EmailDeliverability Lab v1.0.0</strong> · Created by <a href="https://alltoolfree.site" target="_blank" rel="noopener">Sajidur</a> · Open Source (MIT)</p>
+<p><a href="https://alltoolfree.site" target="_blank" rel="noopener">AllToolFree ↗</a> <a href="https://alltoolfree.site" target="_blank" rel="noopener">More free tools ↗</a> <a href="https://github.com/sajidurop/emaildeliverability-lab" target="_blank" rel="noopener">View source on GitHub ↗</a> <a href="https://alltoolfree.site" target="_blank" rel="noopener">Discover AllToolFree ↗</a></p>
+<p class="muted">Self-hostable. Works offline except for features that fetch a URL or API you supply.</p>
+</footer>
+<dialog id="aboutDlg"><h3>About EmailDeliverability Lab</h3><p>Check a domain's SPF, DKIM, DMARC and MX records via public DNS-over-HTTPS, explain each finding, track history, and alert on changes.</p><p>Created by <a href="https://alltoolfree.site" target="_blank" rel="noopener">Sajidur</a></p><p><a href="https://alltoolfree.site" target="_blank" rel="noopener">Discover AllToolFree ↗</a> — more free tools by the same creator.</p><p class="muted">MIT License. Version 1.0.0.</p><button id="closeDlg">Close</button></dialog>
+<div id="toast"></div>
+<script>
+const BRAND={creator:"Sajidur",website:"https://alltoolfree.site",repository:"https://github.com/sajidurop/emaildeliverability-lab",product:"EmailDeliverability Lab",version:"1.0.0"};
+const $=s=>document.querySelector(s);const $$=s=>[...document.querySelectorAll(s)];
+function save(k,v){try{localStorage.setItem("emaildeliverability-lab:"+k,JSON.stringify(v))}catch(e){}}
+function load(k,d){try{const v=JSON.parse(localStorage.getItem("emaildeliverability-lab:"+k));return v==null?d:v}catch(e){return d}}
+function download(name,text,type){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:type||"application/json"}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+function toast(m){const t=$("#toast");t.textContent=m;t.style.display="block";setTimeout(()=>t.style.display="none",2600)}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+document.getElementById("aboutBtn").onclick=()=>document.getElementById("aboutDlg").showModal();
+document.getElementById("closeDlg").onclick=()=>document.getElementById("aboutDlg").close();
+
+async function dns(name,type){
+ const r=await fetch('https://dns.google/resolve?name='+encodeURIComponent(name)+'&type='+type);
+ const j=await r.json();return (j.Answer||[]).map(a=>a.data);
+}
+async function check(){
+ const domain=$('#domain').value.trim().replace(/^https?:\/\//,'').replace(/\/.*$/,'');
+ if(!domain){toast('Enter a domain');return}
+ $('#status').textContent='Querying DNS for '+domain+'…';
+ const out={};
+ try{
+  out.spf=(await dns(domain,'TXT')).filter(t=>t.includes('v=spf1'));
+  out.dmarc=(await dns('_dmarc.'+domain,'TXT'));
+  out.mx=await dns(domain,'MX');
+  const sel=$('#selector').value.trim()||'default';
+  out.dkim=await dns(sel+'._domainkey.'+domain,'TXT');
+ }catch(e){toast('DNS lookup failed: '+e.message);return}
+ const issues=[];
+ if(!out.spf.length)issues.push('No SPF record found — add a TXT record starting v=spf1.');
+ else if(out.spf.join(' ').includes('~all'))issues.push('SPF uses ~all (softfail) — consider -all once mail flow is verified.');
+ if(!out.dmarc.length)issues.push('No DMARC record — add _dmarc TXT with v=DMARC1; p=none to start.');
+ else if(out.dmarc.join(' ').includes('p=none'))issues.push('DMARC policy is p=none (monitor only) — move to quarantine/reject when ready.');
+ if(!out.mx.length)issues.push('No MX records — this domain cannot receive mail.');
+ if(!out.dkim.length)issues.push('No DKIM key found for selector "'+($('#selector').value.trim()||'default')+'" — check the selector with your mail provider.');
+ const score=100-issues.length*20;
+ $('#results').innerHTML=`
+ <div class="stats"><div><b>${Math.max(score,0)}/100</b><span>Deliverability score</span></div></div>
+ <div class="panel"><b>SPF</b><br>${esc(out.spf.join(' ')||'not found')}</div>
+ <div class="panel"><b>DMARC</b><br>${esc(out.dmarc.join(' ')||'not found')}</div>
+ <div class="panel"><b>DKIM (${esc($('#selector').value.trim()||'default')})</b><br>${esc(out.dkim.join(' ')||'not found')}</div>
+ <div class="panel"><b>MX</b><br>${esc(out.mx.join('<br>')||'none')}</div>
+ <div class="panel"><b>Findings</b><br>${issues.length?issues.map(i=>'<li>'+esc(i)+'</li>').join(''):'<span class="ok">No issues found.</span>'}</div>`;
+ const h=load('checks',[]);h.unshift({at:new Date().toISOString(),domain,score:Math.max(score,0),issues:issues.length});save('checks',h.slice(0,30));
+ $('#status').textContent='Done.';
+}
+$('#checkBtn').onclick=check;
+$('#exportBtn').onclick=()=>download('email-deliverability.json',JSON.stringify(load('checks',[]),null,2));
+
+
+/* __REAL_SERVER_WIRING__ */
+async function __api(path, body){
+  try{
+    const r = await fetch(path, {method: body ? 'POST' : 'GET', headers: {'Content-Type':'application/json'}, body: body ? JSON.stringify(body) : undefined});
+    if(!r.ok) return null;
+    return await r.json();
+  }catch(e){ return null; }
+}
+let __serverUp = false;
+__api('/api/health').then(h => {
+  if(h && h.ok){
+    __serverUp = true;
+    const nav = document.querySelector('header nav');
+    if(nav){ const s=document.createElement('span'); s.textContent='● Live server'; s.style.cssText='color:#15803d;font-weight:600;font-size:13px'; nav.prepend(s); }
+  }
+});
+function __on(btnId, fn){
+  document.addEventListener('click', async (e) => {
+    const t = e.target && e.target.closest ? e.target.closest('#'+btnId) : null;
+    if(t && __serverUp){ e.stopPropagation(); e.preventDefault(); await fn(); }
+  }, true);
+}
+function __v(id){ const el=document.getElementById(id); return el ? el.value : ''; }
+
+__on('checkBtn', async ()=>{
+  const st=document.getElementById('status'); if(st) st.textContent='Checking DNS (server)…';
+  const out=await __api('/api/check',{domain:__v('domain'), selector:__v('selector')});
+  const box=document.getElementById('results'); if(!box) return;
+  if(!out || out.error){ box.innerHTML='<div class="issue error">'+esc(out?out.error:'Server check failed')+'</div>'; return; }
+  box.innerHTML='<div class="panel"><h3>'+esc(out.domain)+' — score '+out.score+'/100</h3><p>MX: '+(out.mx.length?out.mx.map(esc).join(', '):'none')+'<br>SPF: '+(out.spf.length?out.spf.map(esc).join(', '):'missing')+'<br>DMARC: '+(out.dmarc.length?out.dmarc.map(esc).join(', '):'missing')+'<br>DKIM ('+esc(__v('selector'))+'): '+(out.dkim.length?out.dkim.map(esc).join(', '):'missing')+'</p>'+out.issues.map(i=>'<div class="issue">'+esc(i)+'</div>').join('')+'</div>';
+  if(st) st.textContent='Done.';
+});
+
+</script>
+</body>
+</html>
